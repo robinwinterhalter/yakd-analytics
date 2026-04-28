@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YAKD Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a; --surface: #111; --surface2: #1a1a1a; --border: #222;
+      --accent: #c8f135; --text: #f0f0f0; --muted: #888;
+      --pos: #4ade80; --neg: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .badge { background: var(--accent); color: #000; font-weight: 800; font-size: 13px; letter-spacing: .08em; padding: 5px 9px; border-radius: 5px; }
+    header h1 { font-size: 17px; font-weight: 600; }
+    #meta { font-size: 12px; color: var(--muted); }
+    #refresh-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-size: 13px; padding: 7px 14px; border-radius: 7px; cursor: pointer; transition: all .15s; }
+    #refresh-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    #refresh-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .error-bar { background: #2a1a1a; border-bottom: 1px solid #5a2020; color: var(--neg); font-size: 13px; padding: 10px 28px; display: none; }
+
+    main { padding: 28px; max-width: 1400px; margin: 0 auto; }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 28px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 18px 22px; }
+    .stat-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+    .stat-value { font-size: 26px; font-weight: 700; line-height: 1; }
+    .stat-value.accent { color: var(--accent); }
+    .stat-sub { font-size: 12px; margin-top: 5px; color: var(--muted); }
+    .up { color: var(--pos); } .down { color: var(--neg); }
+
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 28px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 22px; }
+    .card h2 { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 18px; }
+    .chart-wrap { position: relative; height: 240px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th { text-align: left; padding: 9px 12px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+    thead th:not(:first-child) { text-align: right; }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: 11px 12px; }
+    tbody td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+    .td-month { font-weight: 600; }
+    .td-rev { font-weight: 700; color: var(--accent); }
+    .td-pos { color: var(--pos); } .td-neg { color: var(--neg); } .td-muted { color: var(--muted); }
+    .bar { display: inline-block; height: 3px; background: var(--accent); border-radius: 2px; opacity: .4; margin-left: 6px; vertical-align: middle; }
+
+    footer { text-align: center; padding: 20px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); }
+    footer span { color: var(--accent); }
+
+    /* Skeleton loader */
+    .skeleton { background: linear-gradient(90deg, var(--surface2) 25%, #222 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 4px; }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="badge">YAKD</div>
+    <h1>Analytics Dashboard</h1>
+  </div>
+  <div id="meta">Loading…</div>
+  <button id="refresh-btn" onclick="loadData()">↻ Refresh</button>
+</header>
+
+<div class="error-bar" id="error-bar"></div>
+
+<main>
+  <div class="stat-grid" id="stat-grid">
+    <div class="stat-card"><div class="skeleton" style="height:12px;width:60%;margin-bottom:12px"></div><div class="skeleton" style="height:28px;width:80%"></div></div>
+    <div class="stat-card"><div class="skeleton" style="height:12px;width:60%;margin-bottom:12px"></div><div class="skeleton" style="height:28px;width:80%"></div></div>
+    <div class="stat-card"><div class="skeleton" style="height:12px;width:60%;margin-bottom:12px"></div><div class="skeleton" style="height:28px;width:80%"></div></div>
+    <div class="stat-card"><div class="skeleton" style="height:12px;width:60%;margin-bottom:12px"></div><div class="skeleton" style="height:28px;width:80%"></div></div>
+  </div>
+  <div class="charts-grid">
+    <div class="card"><h2>Monthly Revenue</h2><div class="chart-wrap"><canvas id="revenueChart"></canvas></div></div>
+    <div class="card"><h2>Month-on-Month Growth</h2><div class="chart-wrap"><canvas id="growthChart"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-bottom:24px">
+    <h2>Monthly Breakdown</h2>
+    <table>
+      <thead><tr><th>Month</th><th>Revenue</th><th>vs Prior</th><th>Running Total</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</main>
+
+<footer>Live data from <span>Shopify</span> · YAKD FY26</footer>
+
+<script>
+  const fmt     = n => '$' + Math.abs(n).toLocaleString('en-AU', {minimumFractionDigits:0,maximumFractionDigits:0});
+  const fmtFull = n => '$' + Math.abs(n).toLocaleString('en-AU', {minimumFractionDigits:2,maximumFractionDigits:2});
+  const sign    = n => n >= 0 ? '+' : '−';
+
+  let revChart = null, growthChart = null;
+  Chart.defaults.color = '#888';
+  Chart.defaults.borderColor = '#222';
+  Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+  function render({ months, revenue, fetchedAt }) {
+    // Stats
+    const n = months.length;
+    const total = revenue.reduce((a,b) => a+b, 0);
+    const latest = revenue[n-1];
+    const prev   = revenue[n-2] || 0;
+    const mom    = prev ? ((latest - prev) / prev * 100) : 0;
+    const best   = Math.max(...revenue);
+
+    document.getElementById('stat-grid').innerHTML = [
+      { label: 'FY26 Total Revenue', value: fmt(total), sub: `Across ${n} months`, accent: true },
+      { label: 'Latest Month', value: fmt(latest), sub: `<span class="${mom>=0?'up':'down'}">${sign(mom)}${Math.abs(mom).toFixed(0)}% vs prior month</span>` },
+      { label: 'Best Month', value: fmt(best), sub: months[revenue.indexOf(best)] },
+      { label: 'Avg Monthly', value: fmt(total/n), sub: 'FY26 average' },
+    ].map(c => `
+      <div class="stat-card">
+        <div class="stat-label">${c.label}</div>
+        <div class="stat-value ${c.accent?'accent':''}">${c.value}</div>
+        <div class="stat-sub">${c.sub}</div>
+      </div>`).join('');
+
+    // Revenue chart
+    if (revChart) revChart.destroy();
+    const ctx1 = document.getElementById('revenueChart').getContext('2d');
+    const grad = ctx1.createLinearGradient(0,0,0,240);
+    grad.addColorStop(0, 'rgba(200,241,53,0.22)');
+    grad.addColorStop(1, 'rgba(200,241,53,0)');
+    revChart = new Chart(ctx1, {
+      type: 'line',
+      data: { labels: months, datasets: [{ data: revenue, borderColor: '#c8f135', backgroundColor: grad, borderWidth: 2.5, pointBackgroundColor: '#c8f135', pointRadius: 4, pointHoverRadius: 6, fill: true, tension: 0.35 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: {display:false}, tooltip: { backgroundColor:'#1a1a1a', borderColor:'#333', borderWidth:1, titleColor:'#888', bodyColor:'#f0f0f0', callbacks: { label: c => ' ' + fmtFull(c.raw) } } },
+        scales: {
+          x: { grid:{color:'#1a1a1a'}, ticks:{font:{size:11}} },
+          y: { grid:{color:'#1a1a1a'}, ticks:{font:{size:11}, callback: v => '$'+(v>=1000?(v/1000).toFixed(0)+'k':v)} },
+        },
+      },
+    });
+
+    // Growth chart
+    const growthData = months.slice(1).map((_, i) => {
+      const p = revenue[i];
+      return p ? Math.round((revenue[i+1]-p)/p*100) : 0;
+    });
+    if (growthChart) growthChart.destroy();
+    const ctx2 = document.getElementById('growthChart').getContext('2d');
+    growthChart = new Chart(ctx2, {
+      type: 'bar',
+      data: { labels: months.slice(1), datasets: [{ data: growthData, backgroundColor: growthData.map(v=>v>=0?'rgba(74,222,128,0.75)':'rgba(248,113,113,0.75)'), borderRadius: 4, borderSkipped: false }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend:{display:false}, tooltip:{ backgroundColor:'#1a1a1a', borderColor:'#333', borderWidth:1, titleColor:'#888', bodyColor:'#f0f0f0', callbacks:{label:c=>' '+c.raw+'%'} } },
+        scales: {
+          x: { grid:{color:'#1a1a1a'}, ticks:{font:{size:10}} },
+          y: { grid:{color:'#1a1a1a'}, ticks:{font:{size:11}, callback:v=>v+'%'} },
+        },
+      },
+    });
+
+    // Table
+    const maxRev = Math.max(...revenue);
+    let running = 0;
+    document.getElementById('tbody').innerHTML = months.map((m, i) => {
+      const rev = revenue[i];
+      const p   = i > 0 ? revenue[i-1] : null;
+      const mom = p !== null ? (rev-p)/p*100 : null;
+      running += rev;
+      const barW = Math.round(rev/maxRev*72);
+      return `<tr>
+        <td class="td-month">${m}</td>
+        <td class="td-rev">${fmtFull(rev)}<span class="bar" style="width:${barW}px"></span></td>
+        <td>${mom!==null ? `<span class="${mom>=0?'td-pos':'td-neg'}">${sign(mom)}${Math.abs(mom).toFixed(0)}%</span>` : '<span class="td-muted">—</span>'}</td>
+        <td class="td-muted">${fmtFull(running)}</td>
+      </tr>`;
+    }).join('');
+
+    // Meta
+    const d = new Date(fetchedAt);
+    document.getElementById('meta').textContent =
+      'Live · ' + d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'}) +
+      ' · ' + d.toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+  }
+
+  async function loadData() {
+    const btn = document.getElementById('refresh-btn');
+    const err = document.getElementById('error-bar');
+    btn.disabled = true;
+    btn.textContent = '↻ Fetching…';
+    err.style.display = 'none';
+    try {
+      const res = await fetch('/api/revenue');
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      render(await res.json());
+    } catch(e) {
+      err.textContent = '⚠ ' + e.message;
+      err.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '↻ Refresh';
+    }
+  }
+
+  loadData();
+</script>
+</body>
+</html>
